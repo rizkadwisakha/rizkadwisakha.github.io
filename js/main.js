@@ -90,6 +90,84 @@ const wan=$('.wan');if(wan){
   draw(1200);
 }
 
+
+/* spotlight on cards */
+document.addEventListener('pointermove',e=>{const c=e.target.closest&&e.target.closest('.card');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px')},{passive:true});
+
+/* background mesh */
+(()=>{const cv=$('#mesh');if(!cv||reduce)return;const x=cv.getContext('2d');let W,H,D,N=[],on=true;
+  const size=()=>{D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;x.setTransform(D,0,0,D,0,0);const n=Math.round(Math.min(46,W*H/32000));N=Array.from({length:n},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.18,vy:(Math.random()-.5)*.18}))};
+  size();addEventListener('resize',size);document.addEventListener('visibilitychange',()=>{on=!document.hidden;if(on)requestAnimationFrame(f)});
+  function f(){if(!on)return;const cs=getComputedStyle(root),rose=cs.getPropertyValue('--rose').trim(),ln=cs.getPropertyValue('--line2').trim();x.clearRect(0,0,W,H);
+    for(const p of N){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1}
+    x.lineWidth=1;for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],b=N[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<170){x.globalAlpha=(1-d/170)*.5;x.strokeStyle=ln;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}}
+    x.globalAlpha=.55;N.forEach((p,i)=>{x.fillStyle=i%7?ln:rose;x.beginPath();x.arc(p.x,p.y,i%7?1.6:2.4,0,7);x.fill()});x.globalAlpha=1;requestAnimationFrame(f)}
+  requestAnimationFrame(f)})();
+
+/* switch: skills as ports */
+(()=>{const sw=$('.sw');if(!sw)return;const rd=$('#rd'),cards=$$('.skg .card'),base=rd.textContent;
+  const show=b=>{if(!b||b.classList.contains('off')){rd.textContent=base;return}rd.innerHTML=`Gi1/0/${b.dataset.n}&nbsp;&nbsp;<b>${b.dataset.s}</b>&nbsp;&nbsp;${b.dataset.gn}&nbsp;&nbsp;<span style="color:var(${b.classList.contains('d')?'--led':'--rose'})">${b.classList.contains('d')?'up, daily use':'up'}</span>`};
+  const grp=g=>{sw.classList.toggle('f',g!=null);$$('.pt',sw).forEach(p=>p.classList.toggle('hl',g!=null&&p.dataset.g===g));cards.forEach(c=>c.classList.toggle('hl',c.dataset.g===g))};
+  $$('.pt[data-s]',sw).forEach(b=>{b.onmouseenter=b.onfocus=()=>{show(b);grp(b.dataset.g)};b.onmouseleave=b.onblur=()=>{show();grp(null)};b.onclick=()=>show(b)});
+  cards.forEach(c=>{c.onmouseenter=()=>{grp(c.dataset.g);rd.textContent=`${c.querySelector('h3').textContent}: ports ${$$('.pt[data-g="'+c.dataset.g+'"]',sw).map(p=>+p.dataset.n).sort((a,b)=>a-b).join(', ')}`};c.onmouseleave=()=>{grp(null);rd.textContent=base}});})();
+
+/* console */
+const T=(()=>{const out=$('#out'),cmd=$('#cmd'),form=$('#cli');if(!out)return null;
+  const P='rizka-sakha#';let hist=[],hi=0,auto=true,busy=false;
+  const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const line=(t,c='o')=>{const d=document.createElement('div');d.className=c;d.innerHTML=t;out.append(d);out.scrollTop=out.scrollHeight;return d};
+  const pad=(s,n)=>String(s).padEnd(n);
+  const wait=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
+  const go2=id=>setTimeout(()=>go(id),reduce?0:500);
+  const C={
+    'help':()=>[['Commands','h'],...[['show version','who I am'],['traceroute career','the path of my career'],['show cdp neighbors','vendors I configure'],['show interfaces','my skill set'],['show ip route','where my work goes'],['show certificates','certificates and training'],['ping rizka','contact details'],['open <section>','about, experience, skills, projects, education, contact'],['resume','open the one-page resume'],['theme','switch light and dark'],['clear','clear the screen']].map(([a,b])=>['  '+pad(a,22)+'<span style="color:var(--faint)">'+b+'</span>','o'])],
+    'show version':()=>[['Rizka Dwi Sakha, Network Engineer','h'],['  Location       Jakarta, Indonesia'],['  Current role   Network Engineer, PT Swadharma Duta Data'],['  Uptime         '+($('[data-since]')?.textContent||'')+' in this role'],['  Education      D3 Telecommunication Engineering, PNJ, GPA 3.40'],['  Languages      Indonesian (native), English (intermediate)']],
+    'traceroute career':async()=>{line('traceroute to network-engineer, 4 hops max');const H=[['Radio Republik Indonesia','Radio Technician','Aug 2023'],['PT PLN Icon Plus','Network Technician','Oct 2023'],['PT Integrasi Jaringan Ekosistem','Admin IT Support','Mar 2025'],['PT Swadharma Duta Data','Network Engineer','Jun 2025']];
+      for(let i=0;i<H.length;i++){await wait(380);const h=H[i],nw=out.clientWidth<520,now=i===3?'  <span class="r">*now</span>':'';line(nw?` ${i+1}  ${h[0]}\n    ${h[1]}, ${h[2]}${now}`:` ${i+1}  ${pad(h[0],32)}${pad(h[1],20)}${h[2]}${now}`,i===3?'c':'o')}await wait(200);return[['Trace complete. Type <b class="r">open experience</b> for details.','k']]},
+    'show cdp neighbors':()=>[['Device ID   Capability       Work done','h'],['Cisco       Router, Switch   ports, IP, VLAN'],['Huawei      Router, Switch   ports, IP, VLAN'],['Aruba       Router, Switch   ports, IP, VLAN'],['Total cdp entries displayed : 3','k']],
+    'show interfaces':()=>[['Interface   Status  Skills','h'],...[['Gi0/1','LAN/WAN, IP addressing, VLAN, OSPF, EIGRP, RIP'],['Gi0/2','MPLS, SD-WAN, VSAT, Starlink'],['Gi0/3','Cisco, Huawei, Aruba configuration'],['Gi0/4','Troubleshooting, escalation, SLA reconciliation'],['Gi0/5','Fiber optic, splicing, RF coverage testing'],['Gi0/6','Wireshark, Packet Tracer, PuTTY, SolarWinds'],['Gi0/7','C/C++, Python, Kotlin, IoT, web']].map(([a,b])=>[`${pad(a,12)}<span class="k">up</span>      ${b}`])],
+    'show ip route':()=>[['Codes: C connected, O OSPF','h'],['C    branch offices      via MPLS, SD-WAN'],['C    remote sites        via VSAT, Starlink'],['O    ATMs                via the bank WAN'],['O    field teams         via escalation'],['O    telecom providers   via SLA reconciliation']],
+    'show certificates':()=>[['Certificates and training','h'],['  BNSP       Internet of Things Application Engineering, 2024'],['  Udemy      CCNA 200-301 course, 2025'],['  MySkill    Microsoft Excel, 2025; Making Design System, 2024'],['  Edspert    Web Development, 2024; Excel pivot tables, 2024'],['  Internships  PT PLN Icon Plus, 2024; RRI, 2023']],
+    'ping rizka':async()=>{line('Type escape sequence to abort.');line('Sending 5, 100-byte ICMP Echos to rizka, timeout is 2 seconds:');const d=line('','k');for(let i=0;i<5;i++){await wait(220);d.textContent+='!'}return[['Success rate is 100 percent (5/5)','k'],['  Email      <a href="mailto:rzkadwisakha@gmail.com" class="r">rzkadwisakha@gmail.com</a>'],['  LinkedIn   <a href="https://www.linkedin.com/in/rizkadwisakha" target="_blank" rel="noopener noreferrer" class="r">linkedin.com/in/rizkadwisakha</a>'],['  WhatsApp   <a href="https://wa.me/6289677966078" target="_blank" rel="noopener noreferrer" class="r">send a message</a>']]},
+    'resume':()=>{openD($('#cv'));return[['Opening resume.','k']]},
+    'theme':()=>{mb.click();return[['Theme set to '+root.dataset.mode+'.','k']]},
+    'clear':()=>{out.innerHTML='';return[]}
+  };
+  const alias={'sh ver':'show version','show ver':'show version','whoami':'show version','tracert career':'traceroute career','traceroute':'traceroute career','sh cdp nei':'show cdp neighbors','show cdp nei':'show cdp neighbors','sh int':'show interfaces','show int':'show interfaces','sh ip route':'show ip route','sh cert':'show certificates','ping':'ping rizka','?':'help','cls':'clear'};
+  async function run(raw,typed){
+    const q=raw.trim().toLowerCase().replace(/\s+/g,' ');if(!q)return;if(busy)return;busy=true;
+    if(!typed)line(`<b>${P}</b> ${esc(raw)}`,'c');
+    const k=alias[q]||q;let r;
+    if(k.startsWith('open ')){const id=k.slice(5).replace('certificates','education').replace('current role','now');if(document.getElementById(id)&&$('.slide#'+id)){r=[[`Opening ${id}.`,'k']];go2(id)}else r=[['% Unknown section. Try: about, experience, skills, projects, education, contact','e']]}
+    else if(C[k])r=await C[k]();else r=[[`% Invalid input detected at '^' marker. Type <b class="r">help</b>.`,'e']];
+    (r||[]).forEach(([t,c])=>line(t,c));busy=false}
+  async function typeRun(c){const d=line(`<b>${P}</b> <span></span><i class="caret"></i>`,'c'),s=d.querySelector('span');for(const ch of c){if(!auto){d.remove();return false}s.textContent+=ch;await wait(55+Math.random()*50)}d.querySelector('.caret').remove();await wait(250);await run(c,true);return true}
+  form.onsubmit=e=>{e.preventDefault();auto=false;const v=cmd.value;if(v.trim()){hist.push(v);hi=hist.length}cmd.value='';run(v)};
+  cmd.addEventListener('keydown',e=>{if(e.key==='ArrowUp'){e.preventDefault();if(hi>0)cmd.value=hist[--hi]}else if(e.key==='ArrowDown'){e.preventDefault();hi=Math.min(hist.length,hi+1);cmd.value=hist[hi]||''}else if(e.key==='Tab'){const v=cmd.value.toLowerCase();if(!v)return;const m=Object.keys(C).concat(['open about','open experience','open skills','open projects','open education','open contact']).find(x=>x.startsWith(v));if(m){e.preventDefault();cmd.value=m}}});
+  cmd.addEventListener('focus',()=>{auto=false});
+  $$('[data-cmd]').forEach(b=>b.onclick=()=>{auto=false;run(b.dataset.cmd)});
+  const clk=$('#clk');const tick=()=>{clk.textContent=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}).format(new Date())+' WIB'};tick();setInterval(tick,15000);
+  (async()=>{line('<span class="k">%LINK-3-UPDOWN:</span> Interface to recruiter, changed state to up','o');await wait(600);if(!auto)return;if(!await typeRun('show version'))return;await wait(900);if(!await typeRun('traceroute career'))return;await wait(500);if(auto)line('Type <b class="r">help</b> to see every command.','k')})();
+  return{run}})();
+
+/* command palette */
+(()=>{const d=$('#pal'),q=$('#pq'),ul=$('#pl');let sel=0,list=[];
+  const dl=$('a[download]');
+  const A=[...$$('.slide').map(s=>({t:'Go to '+(s.querySelector('h1,h2')?.textContent.replace('Thank you.','Contact')||s.id),k:'Section',f:()=>go(s.id)})),
+    {t:'View resume',k:'Action',f:()=>openD($('#cv'))},...(dl?[{t:'Download CV (PDF)',k:'Action',f:()=>dl.click()}]:[]),
+    {t:'Switch light or dark theme',k:'Action',f:()=>mb.click()},{t:'Present full screen',k:'Action',f:full},
+    {t:'Email Rizka',k:'Contact',f:()=>location.href='mailto:rzkadwisakha@gmail.com'},{t:'Open LinkedIn profile',k:'Contact',f:()=>open('https://www.linkedin.com/in/rizkadwisakha','_blank','noopener')},
+    ...['traceroute career','show cdp neighbors','ping rizka'].map(c=>({t:'Run in console: '+c,k:'Console',f:()=>{go('hello');T&&setTimeout(()=>T.run(c),reduce?0:600)}}))];
+  const draw=()=>{const v=q.value.toLowerCase().trim();list=A.filter(a=>!v||(a.t+' '+a.k).toLowerCase().includes(v));sel=Math.min(sel,Math.max(0,list.length-1));
+    ul.innerHTML=list.length?list.map((a,i)=>`<li role="option" id="po${i}" aria-selected="${i===sel}">${a.t}<span>${a.k}</span></li>`).join(''):'<li class="empty">No match. Try “skills” or “resume”.</li>';q.setAttribute('aria-activedescendant',list.length?'po'+sel:'');ul.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})};
+  const exec=i=>{const a=list[i];if(!a)return;d.close();a.f()};
+  const openP=()=>{q.value='';sel=0;draw();d.showModal();q.focus()};
+  $('#kbtn').onclick=openP;
+  addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();d.open?d.close():openP()}else if(e.key==='/'&&!anyOpen()&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();openP()}});
+  q.oninput=()=>{sel=0;draw()};
+  q.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();sel=(sel+1)%Math.max(1,list.length);draw()}else if(e.key==='ArrowUp'){e.preventDefault();sel=(sel-1+list.length)%Math.max(1,list.length);draw()}else if(e.key==='Enter'){e.preventDefault();exec(sel)}};
+  ul.onclick=e=>{const li=e.target.closest('li[role=option]');if(li)exec(+li.id.slice(2))};
+  ul.onmousemove=e=>{const li=e.target.closest('li[role=option]');if(li&&+li.id.slice(2)!==sel){sel=+li.id.slice(2);draw()}};})();
 /* open at the section in the address */
 const h=location.hash.slice(1);if(h&&document.getElementById(h)){const el=document.getElementById(h);el.classList.add('seen');el.scrollIntoView()}
 })();
